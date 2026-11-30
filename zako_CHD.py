@@ -158,7 +158,7 @@ def login_and_get_cookie(log=print):
     options.add_argument("--disable-gpu")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--window-size=1920,1080")
-    options.add_argument("--ignore-certificate-errors")
+    options.accept_insecure_certs = False
     options.add_experimental_option("excludeSwitches", ["enable-logging"])
 
     driver = None
