@@ -25,6 +25,9 @@ import sys
 import threading
 import uuid
 import requests
+from chd_auth_security import (
+    CAS_HOST, COURSE_HOST, require_origin, read_credentials, prompt_credentials,
+)
 # ---- 环境判断函数先定义 ----
 def is_headless_env():
     if os.environ.get("CHAOXING_CLI") == "1":
@@ -90,23 +93,10 @@ def is_headless_env():
     return False
 
 
-def load_credentials():
-    """从环境变量或 config.json 读取账号密码"""
-    username = os.environ.get("CHAOXING_USERNAME", "").strip()
-    password = os.environ.get("CHAOXING_PASSWORD", "").strip()
-
-    if not username or not password:
-        config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
-        if os.path.exists(config_path):
-            try:
-                with open(config_path, "r", encoding="utf-8") as f:
-                    cfg = json.load(f)
-                username = cfg.get("USERNAME", "").strip()
-                password = cfg.get("PASSWORD", "").strip()
-            except Exception:
-                pass
-
-    return username, password
+def load_credentials(log=print):
+    """读取环境变量或旧版配置；不再写入明文凭据。"""
+    config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    return read_credentials(config_path, log)
 
 
 def login_and_get_cookie(log=print):
@@ -121,40 +111,25 @@ def login_and_get_cookie(log=print):
     from selenium.webdriver.support import expected_conditions as EC
 
     # ========== 1. 获取账号密码 ==========
-    username = os.environ.get("CHAOXING_USERNAME", "").strip()
-    password = os.environ.get("CHAOXING_PASSWORD", "").strip()
-
-    config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
-    if not username or not password:
-        if os.path.exists(config_path):
-            try:
-                with open(config_path, "r", encoding="utf-8") as f:
-                    cfg = json.load(f)
-                username = cfg.get("USERNAME", "").strip()
-                password = cfg.get("PASSWORD", "").strip()
-            except Exception as e:
-                log(f"⚠️ 读取 config.json 失败: {e}")
-
+    username, password = load_credentials(log)
     if not username or not password:
         if is_headless_env():
-            log("❌ 呜呜呜，咱没有找到账号密码呢喵...请主人在 config.json 中配置 CHAOXING_USERNAME / CHAOXING_PASSWORD喵！")
+            log("请通过 CHAOXING_USERNAME 和 CHAOXING_PASSWORD 提供账号密码。")
             return None, None
-        log("❤ 初次见面，请主人输入长安大学统一认证账号和密码哦 ❤")
-        username = input("学号: ").strip()
-        password = input("密码: ").strip()
-        save = input("是否希望咱记住主人的身份信息呢?请选择哦~(y/n): ").strip().lower()
-        if save == "y":
-            config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
-            with open(config_path, "w", encoding="utf-8") as f:
-                json.dump({"USERNAME": username, "PASSWORD": password}, f, ensure_ascii=False, indent=2)
-            log(f"✅ 账号被咱藏在了 {config_path}呢~咱保证一定会保守秘密的喵！")
+        try:
+            username, password = prompt_credentials()
+        except (EOFError, OSError, Warning):
+            log("无法安全读取密码，请使用受支持的终端或环境变量。")
+            return None, None
+        if not username or not password:
+            log("账号密码不能为空。")
+            return None, None
 
     # ========== 2. 配置 Chrome 选项 ==========
     options = Options()
     headless = os.environ.get("CHAOXING_CLI") == "1" or is_headless_env()
     if headless:
         options.add_argument("--headless")
-    options.add_argument("--no-sandbox")
     options.add_argument("--disable-gpu")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--window-size=1920,1080")
@@ -173,7 +148,7 @@ def login_and_get_cookie(log=print):
         WebDriverWait(driver, 15).until(
             EC.presence_of_element_located((By.TAG_NAME, "body"))
         )
-        log(f"📍 zako现在在 {driver.current_url}里面找东西呢~")
+        log("畅课页面已加载。")
 
         # ========== 5. 检查是否已登录 ==========
         cookies_now = {c["name"]: c["value"] for c in driver.get_cookies()}
@@ -205,11 +180,15 @@ def login_and_get_cookie(log=print):
             username_field = driver.find_element(By.ID, "username")
             password_field = driver.find_element(By.ID, "password")
 
+            require_origin(driver.current_url, CAS_HOST)
             username_field.clear()
+            require_origin(driver.current_url, CAS_HOST)
             username_field.send_keys(username)
             log("✅ 写完用户名啦！")
 
+            require_origin(driver.current_url, CAS_HOST)
             password_field.clear()
+            require_origin(driver.current_url, CAS_HOST)
             password_field.send_keys(password)
             log("✅ 密码已填入！")
 
@@ -217,6 +196,7 @@ def login_and_get_cookie(log=print):
 
             # 登录按钮是 <a id="login_submit">
             login_submit = driver.find_element(By.ID, "login_submit")
+            require_origin(driver.current_url, CAS_HOST)
             login_submit.click()
             log("✅ 找到登录按钮啦！")
 
@@ -230,6 +210,7 @@ def login_and_get_cookie(log=print):
             log("ℹ️ 欸?主人原来已经帮zako登录过了吗?谢谢主人喵~~")
 
         # ========== 9. 提取 Cookie ==========
+        require_origin(driver.current_url, COURSE_HOST)
         cookies = driver.get_cookies()
         cookie_str = "; ".join(f"{c['name']}={c['value']}" for c in cookies)
         log(f"✅ 找到 {len(cookies)} 个 Cookie了呢，看上去好好吃~")
@@ -262,7 +243,7 @@ def login_and_get_cookie(log=print):
         return cookie_str, student_id
 
     except Exception as e:
-        log(f"❌ 呜呜呜...登录出现未知错误了呢TwT: {e}")
+        log(f"登录失败（{type(e).__name__}），请检查认证页面、证书或浏览器配置。")
         return None, None
     finally:
         if driver:

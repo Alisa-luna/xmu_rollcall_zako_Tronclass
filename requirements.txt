@@ -1,3 +1,4 @@
 requests
 playwright
 customtkinter
+selenium>=4
