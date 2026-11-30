@@ -35,7 +35,7 @@ def read_credentials(config_path, log=print, environ=None):
     password = env.get("CHAOXING_PASSWORD", "")
     if username or password:
         if not (username and password):
-            log("请同时设置 CHAOXING_USERNAME 和 CHAOXING_PASSWORD。")
+            log("⚠️ 主人要同时设置 CHAOXING_USERNAME 和 CHAOXING_PASSWORD 哦~")
             return "", ""
         return username, password
 
@@ -49,12 +49,12 @@ def read_credentials(config_path, log=print, environ=None):
         if not isinstance(username, str) or not isinstance(password, str):
             raise ValueError("Invalid credential types")
         if username.strip() and password:
-            log("警告：旧 config.json 含明文密码；请迁移到环境变量并移除旧密码。")
+            log("⚠️ 主人的旧 config.json 里还有明文密码呢...请主人迁移到环境变量，再移除旧密码喵！")
             return username.strip(), password
     except FileNotFoundError:
         pass
     except (OSError, ValueError):
-        log("无法读取旧账号配置，请检查文件格式或权限。")
+        log("⚠️ 呜呜呜，咱读取 config.json 失败了呢...请主人检查文件格式或权限喵！")
     return "", ""
 
 

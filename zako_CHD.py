@@ -114,15 +114,16 @@ def login_and_get_cookie(log=print):
     username, password = load_credentials(log)
     if not username or not password:
         if is_headless_env():
-            log("请通过 CHAOXING_USERNAME 和 CHAOXING_PASSWORD 提供账号密码。")
+            log("❌ 呜呜呜，咱没有找到账号密码呢喵...请主人设置 CHAOXING_USERNAME / CHAOXING_PASSWORD 环境变量喵！")
             return None, None
+        log("❤ 初次见面，请主人输入长安大学统一认证账号和密码哦 ❤")
         try:
             username, password = prompt_credentials()
         except (EOFError, OSError, Warning):
-            log("无法安全读取密码，请使用受支持的终端或环境变量。")
+            log("❌ 呜呜呜，咱没法安全地读取主人的密码呢...请主人使用支持隐藏密码输入的终端或环境变量喵！")
             return None, None
         if not username or not password:
-            log("账号密码不能为空。")
+            log("❌ 呜呜呜，主人的账号和密码都要填哦~")
             return None, None
 
     # ========== 2. 配置 Chrome 选项 ==========
@@ -148,7 +149,7 @@ def login_and_get_cookie(log=print):
         WebDriverWait(driver, 15).until(
             EC.presence_of_element_located((By.TAG_NAME, "body"))
         )
-        log("畅课页面已加载。")
+        log("📍 zako现在在页面里面找东西呢~")
 
         # ========== 5. 检查是否已登录 ==========
         cookies_now = {c["name"]: c["value"] for c in driver.get_cookies()}
@@ -243,7 +244,7 @@ def login_and_get_cookie(log=print):
         return cookie_str, student_id
 
     except Exception as e:
-        log(f"登录失败（{type(e).__name__}），请检查认证页面、证书或浏览器配置。")
+        log(f"❌ 呜呜呜...登录出现未知错误了呢TwT: {type(e).__name__}，请主人检查认证页面、证书或浏览器配置哦~")
         return None, None
     finally:
         if driver:
