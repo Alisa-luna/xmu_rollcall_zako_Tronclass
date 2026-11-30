@@ -27,6 +27,7 @@ import uuid
 import requests
 from chd_auth_security import (
     CAS_HOST, COURSE_HOST, require_origin, read_credentials, prompt_credentials,
+    save_credentials, safe_page_url,
 )
 # ---- 环境判断函数先定义 ----
 def is_headless_env():
@@ -94,7 +95,7 @@ def is_headless_env():
 
 
 def load_credentials(log=print):
-    """读取环境变量或旧版配置；不再写入明文凭据。"""
+    """从环境变量或 config.json 读取账号密码"""
     config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
     return read_credentials(config_path, log)
 
@@ -112,6 +113,7 @@ def login_and_get_cookie(log=print):
 
     # ========== 1. 获取账号密码 ==========
     username, password = load_credentials(log)
+    config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
     if not username or not password:
         if is_headless_env():
             log("❌ 呜呜呜，咱没有找到账号密码呢喵...请主人设置 CHAOXING_USERNAME / CHAOXING_PASSWORD 环境变量喵！")
@@ -125,6 +127,13 @@ def login_and_get_cookie(log=print):
         if not username or not password:
             log("❌ 呜呜呜，主人的账号和密码都要填哦~")
             return None, None
+        save = input("是否希望咱记住主人的身份信息呢?请选择哦~(y/n): ").strip().lower()
+        if save == "y":
+            try:
+                save_credentials(config_path, username, password)
+                log(f"✅ 账号被咱藏在了 {config_path}呢~咱保证一定会保守秘密的喵！")
+            except Exception:
+                log("⚠️ 系统凭据管理器不可用或保存失败；本次不会将密码写入 config.json。")
 
     # ========== 2. 配置 Chrome 选项 ==========
     options = Options()
@@ -149,7 +158,7 @@ def login_and_get_cookie(log=print):
         WebDriverWait(driver, 15).until(
             EC.presence_of_element_located((By.TAG_NAME, "body"))
         )
-        log("📍 zako现在在页面里面找东西呢~")
+        log(f"📍 zako现在在 {safe_page_url(driver.current_url)}里面找东西呢~")
 
         # ========== 5. 检查是否已登录 ==========
         cookies_now = {c["name"]: c["value"] for c in driver.get_cookies()}
@@ -244,7 +253,7 @@ def login_and_get_cookie(log=print):
         return cookie_str, student_id
 
     except Exception as e:
-        log(f"❌ 呜呜呜...登录出现未知错误了呢TwT: {type(e).__name__}，请主人检查认证页面、证书或浏览器配置哦~")
+        log(f"❌ 呜呜呜...登录出现未知错误了呢TwT: {type(e).__name__}")
         return None, None
     finally:
         if driver:

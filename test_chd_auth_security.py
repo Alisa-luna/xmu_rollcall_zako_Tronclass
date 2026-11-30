@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from chd_auth_security import CAS_HOST, COURSE_HOST, require_origin, read_credentials, prompt_credentials
+from chd_auth_security import CAS_HOST, COURSE_HOST, require_origin, read_credentials, prompt_credentials, save_credentials, safe_page_url
 
 
 class AuthSecurityTests(unittest.TestCase):
@@ -72,6 +72,31 @@ class AuthSecurityTests(unittest.TestCase):
             "chd_auth_security.getpass.getpass", side_effect=unsupported
         ), self.assertRaises(getpass.GetPassWarning):
             prompt_credentials()
+
+    def test_save_and_read_keyring(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            path.write_text('{"USERNAME": "legacy", "PASSWORD": "old", "other": 1}')
+            backend = Mock()
+            backend.get_password.return_value = "new secret"
+            with patch("chd_auth_security.secure_keyring", return_value=backend):
+                save_credentials(path, "user", "new secret")
+                self.assertEqual(read_credentials(path, lambda _: None, {}), ("user", "new secret"))
+            backend.set_password.assert_called_once_with("zako_CHD", "user", "new secret")
+            self.assertEqual(json.loads(path.read_text()), {"USERNAME": "user", "other": 1})
+
+    def test_keyring_failure_does_not_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            with patch("chd_auth_security.secure_keyring", side_effect=RuntimeError):
+                with self.assertRaises(RuntimeError):
+                    save_credentials(path, "user", "secret")
+            self.assertFalse(path.exists())
+
+    def test_safe_page_url(self):
+        self.assertEqual(safe_page_url("https://ids.chd.edu.cn/login?ticket=secret"), "https://ids.chd.edu.cn")
+        self.assertEqual(safe_page_url("https://evil.example/?secret"), "[非预期页面]")
 
     def test_login_integration_source(self):
         source = Path(__file__).with_name("zako_CHD.py").read_text(encoding="utf-8")

@@ -2,3 +2,4 @@ requests
 playwright
 customtkinter
 selenium>=4
+keyring>=25,<26
