@@ -1,14 +1,5 @@
 ## 注意：只有zako_CHD.py适用于长安大学签到，其余均为原作者资产！
 ## 经过修改之后，脚本能适应CHD的Tronclass系统，api调用经过初步验证，同时添加了一键扫描，脚本支持在无UI环境下纯命令行运行（此时只支持自动定时扫描）
-
-### 长安大学版本：认证安全与配置迁移
-
-- Selenium 保持 TLS 证书验证和 Chrome 沙箱开启；证书错误时请修复系统信任链，不要关闭验证。Linux 请以普通用户运行。
-- 仅在 `https://ids.chd.edu.cn` 填写统一认证信息，仅从 `https://course-online.chd.edu.cn` 提取会话 Cookie。如果学校变更认证域名，请核实后更新白名单。
-- 有交互终端时使用隐藏密码输入；程序不再自动保存明文密码。无头环境请通过受保护的进程环境设置 `CHAOXING_USERNAME` 和 `CHAOXING_PASSWORD`，同时提供两项，不要把真实值写入命令历史、源码或日志。
-- 旧 `config.json` 暂时支持只读兼容，使用时会提醒迁移。迁移后请自行移除其中的密码；如果密码曾提交到 Git 或公开分享，请立即更换。忽略规则不会清除已提交的历史记录。
-- 离线回归测试：`python -m unittest test_chd_auth_security -v`。无需访问学校系统或提供真实凭据。
-
 ## 以下均为原文档作者的Readme，咱不太想修改（纯懒ww）
 
 # xmu_rollcall_zako_Tronclass
